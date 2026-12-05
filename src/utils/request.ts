@@ -6,14 +6,19 @@ import axios from 'axios';
 import type { AxiosRequestConfig } from 'axios';
 
 const service = axios.create({
-  // 🔴 baseURL 兜底口径（2026-10-28 修正，与 crypto.ts / .env.example「留空 = 同源」对齐）：
-  //   · 生产（PROD）未配置 → ''（相对路径）→ 请求走当前 origin，由 Nginx/网关同源反代到后端；
-  //   · 开发（DEV）未配置 → 兜底 http://localhost:3000，避免无 .env 时 /auth/v1 等前缀没被 vite proxy 覆盖；
-  //   · 显式配置（如 https://api.example.com）→ 跨域直连。
-  //   旧实现 `|| 'http://localhost:3000'` 会让生产空值也打到「用户本机 localhost」，同源部署形同虚设。
-  baseURL: import.meta.env.VITE_API_BASE_URL || (import.meta.env.DEV ? 'http://localhost:3000' : ''),
+  // 🔴 baseURL 兜底口径（2026-12-04 修正，与 crypto.ts / vite.config.ts 对齐）：
+  //   · 未配置 / 空串 → ''（**相对路径**）→ 请求走当前 origin，由 vite proxy（DEV）/ Nginx（PROD）反代到后端；
+  //   · 显式配置（如 https://api.example.com）→ 跨域直连（生产多域部署才需要）。
+  //
+  // 🔴 DEV 曾兜底 `http://localhost:3000`（绝对地址），这是 CSRF 失效的根因：
+  //    oauth-web 被以 `oauth.localhost:5174` 嵌进 iframe，而绝对地址把请求打到 `localhost:3000`
+  //    —— 两个不同 host。后端 Set-Cookie 的 `_csrf` 落在 `localhost` 域，iframe 页面
+  //    `document.cookie` 读的是 `oauth.localhost` 域的那枚，double-submit 两边永远对不上 ⇒ 登录必 403
+  //    「CSRF token 无效」。改走同源相对路径后，cookie 与页面同域，握手成立。
+  //    vite proxy 已覆盖 `/oauth2.1` `/verify` `/user` `/auth`（见 vite.config.ts），无需绝对地址兜底。
+  baseURL: import.meta.env.VITE_API_BASE_URL || '',
   timeout: 15_000,
-  withCredentials: true // 允许跨域请求携带 Cookie
+  withCredentials: true // 允许跨域请求携带 Cookie（同源时无副作用）
 });
 
 /* ========== 请求拦截 ========== */

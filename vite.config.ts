@@ -78,6 +78,12 @@ export default defineConfig(() => ({
         target: 'http://localhost:3000',
         changeOrigin: true
       },
+      // h5-token 预取 / 风险验证确认都走这里。DEV 改同源相对路径后必须代理此前缀，
+      // 否则 bootstrap 的 `request.get('/auth/v1/h5-token')` 会在 5174 落 404。
+      '/auth': {
+        target: 'http://localhost:3000',
+        changeOrigin: true
+      },
       '/oauth2.1': {
         target: 'http://localhost:3000',
         changeOrigin: true
