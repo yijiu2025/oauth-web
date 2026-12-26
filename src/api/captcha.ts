@@ -14,14 +14,14 @@ export const captchaApi = {
    * 获取图形验证码 (后端协同)
    */
   async getCaptcha() {
-    return request.get('/verify/v1/generate-captcha');
+    return request.get('/api/verify/v1/generate-captcha');
   },
 
   /**
    * 预验证图形验证码 (如提供 email，后台可同步发送邮件)
    */
   async verifyCaptcha(captchaKey: string, captchaValue: string, email?: string, type?: string) {
-    return request.post('/verify/v1/verify-captcha', { captchaKey, captchaValue, email, type });
+    return request.post('/api/verify/v1/verify-captcha', { captchaKey, captchaValue, email, type });
   },
 
   // ────────────────────────────────────────────────────────────────
@@ -40,7 +40,7 @@ export const captchaApi = {
    * 【预留】发送邮箱验证码 (支持图形验证码校验)
    */
   async sendEmailCode(email: string, captchaKey?: string) {
-    return request.post('/user/v1/send-email-code', { email, captchaKey });
+    return request.post('/api/user/v1/send-email-code', { email, captchaKey });
   },
 
   /**

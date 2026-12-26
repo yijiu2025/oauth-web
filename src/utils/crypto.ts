@@ -1,25 +1,35 @@
 /**
  * RSA 加密工具类
- * 基于 Web Crypto API 实现 RSA-OAEP 加密
+ * 基于 Web Crypto API 实现 RSA-OAEP 加密；
+ * 非安全上下文（HTTP + IP，crypto.subtle 不存在）自动降级为纯 JS RSA-OAEP(SHA-256)。
  *
  * 公钥缓存策略（双层：localStorage 持久 + 内存复用）：
  * - localStorage 缓存 { kid, jwk }，页面刷新后恢复到内存，避免每次加密都请求公钥端点
- * - 内存缓存 CryptoKey 对象（importKey 结果，避免重复 import 开销）
+ * - 内存缓存 CryptoKey 对象（安全上下文）或 JWK（降级路径），避免重复 import 开销
  * - 解密失败 / kid 不匹配：清除两层缓存，下次请求自动重新获取
  *
  * kid 回传：fetchPublicKey 缓存当前公钥的 kid，调用方通过 getCachedKid()
  * 取出并随登录/注册请求回传，后端用该 kid 查私钥解密。
  */
+import { rsaOaepEncryptFallback } from './rsa-oaep-fallback';
 
 // 🔴 与 utils/request.ts 同口径（2026-12-04 修正）：
 //   未配置 → ''（相对路径，同源反代）；显式配置 → 跨域直连。
 //   DEV 曾兜底 localhost:3000，会让 iframe 里的请求跨域 ⇒ CSRF cookie 域不匹配（详见 request.ts 注释）。
-//   注意这里用字符串拼接 `${SERVER}/...`：SERVER 为 '' 时得到相对路径 `/oauth2.1/...`，
+//   注意这里用字符串拼接 `${SERVER}/...`：SERVER 为 '' 时得到相对路径 `/api/oauth2.1/...`，
 //   绝不要给 SERVER 填 '/'（会拼成 `//host` 协议相对 URL，指向错误主机）。
 const SERVER = import.meta.env.VITE_API_BASE_URL || '';
 const STORAGE_KEY = 'cf_oauth_pubkey';
 
-let cachedPublicKey: CryptoKey | null = null;
+/** 安全上下文为 CryptoKey，非安全上下文为 JWK（纯 JS 降级） */
+type PublicKeyMaterial = CryptoKey | JsonWebKey;
+
+/** Web Crypto API 是否可用（仅安全上下文 HTTPS / localhost 暴露 subtle） */
+function hasSubtleCrypto(): boolean {
+  return typeof globalThis.crypto !== 'undefined' && globalThis.crypto.subtle != null;
+}
+
+let cachedPublicKey: PublicKeyMaterial | null = null;
 let cachedKeyId: string | null = null;
 
 /** 从 localStorage 恢复缓存（页面刷新后调用，或首次加密前懒加载） */
@@ -44,8 +54,9 @@ function persistToStorage(kid: string, jwk: JsonWebKey): void {
   }
 }
 
-/** JWK → CryptoKey（importKey 封装） */
-async function importJwk(jwk: JsonWebKey): Promise<CryptoKey> {
+/** JWK → CryptoKey（安全上下文）；HTTP 非安全上下文直接返回 JWK，交给纯 JS 降级 */
+async function prepareJwk(jwk: JsonWebKey): Promise<PublicKeyMaterial> {
+  if (!hasSubtleCrypto()) return jwk;
   return crypto.subtle.importKey('jwk', jwk, { name: 'RSA-OAEP', hash: 'SHA-256' }, false, ['encrypt']);
 }
 
@@ -54,7 +65,7 @@ async function importJwk(jwk: JsonWebKey): Promise<CryptoKey> {
  * 优先 localStorage 持久缓存 → 内存缓存 → 请求公钥端点
  * 通过 kid 判断密钥是否更新，自动刷新缓存
  */
-export async function fetchPublicKey(): Promise<CryptoKey> {
+export async function fetchPublicKey(): Promise<PublicKeyMaterial> {
   // 1. 内存命中（同页面生命周期内最快）
   if (cachedPublicKey && cachedKeyId) return cachedPublicKey;
 
@@ -62,7 +73,7 @@ export async function fetchPublicKey(): Promise<CryptoKey> {
   const stored = restoreFromStorage();
   if (stored) {
     try {
-      cachedPublicKey = await importJwk(stored.jwk);
+      cachedPublicKey = await prepareJwk(stored.jwk);
       cachedKeyId = stored.kid;
       return cachedPublicKey;
     } catch {
@@ -73,14 +84,14 @@ export async function fetchPublicKey(): Promise<CryptoKey> {
 
   // 3. 请求公钥端点（首次 / 缓存失效）
   //    8s 超时：弱网下不能让 fetch 无限挂起（登录/注册会一直卡在加密这一步）
-  const resp = await fetch(`${SERVER}/oauth2.1/crypto/public-key`, {
+  const resp = await fetch(`${SERVER}/api/oauth2.1/crypto/public-key`, {
     signal: AbortSignal.timeout(8000)
   });
   if (!resp.ok) throw new Error('获取公钥失败');
   const data = await resp.json();
   const kid = data.kid;
 
-  cachedPublicKey = await importJwk(data.key);
+  cachedPublicKey = await prepareJwk(data.key);
   cachedKeyId = kid;
   persistToStorage(kid, data.key);
 
@@ -129,9 +140,12 @@ function arrayBufferToBase64(buffer: ArrayBuffer): string {
  */
 export async function rsaEncrypt(plaintext: string): Promise<string> {
   const publicKey = await fetchPublicKey();
-  const encoded = new TextEncoder().encode(plaintext);
-  const encrypted = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, publicKey, encoded);
-  return arrayBufferToBase64(encrypted);
+  if (hasSubtleCrypto()) {
+    const encoded = new TextEncoder().encode(plaintext);
+    const encrypted = await crypto.subtle.encrypt({ name: 'RSA-OAEP' }, publicKey as CryptoKey, encoded);
+    return arrayBufferToBase64(encrypted);
+  }
+  return rsaOaepEncryptFallback(plaintext, publicKey as JsonWebKey);
 }
 
 /**

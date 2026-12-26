@@ -4,9 +4,9 @@
  *
  * 覆盖两种授权来源：
  *  1. authorize 流：守卫/api 授权时带 session_id + user_id
- *     → POST /oauth2.1/authorize/consent（同 Authorize.vue），后端返回校验过的 redirect_url
+ *     → POST /api/oauth2.1/authorize/consent（同 Authorize.vue），后端返回校验过的 redirect_url
  *  2. login 流：登录响应 action=consent 时带 consent_key
- *     → POST /oauth2.1/login/consent/confirm，成功后按登录成功处理（父窗口 or 回跳）
+ *     → POST /api/oauth2.1/login/consent/confirm，成功后按登录成功处理（父窗口 or 回跳）
  *
  * iframe 内不自行跳转（交给父窗口），全屏直连时按 ?redirect= 原路返回。
  *

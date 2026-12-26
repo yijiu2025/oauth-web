@@ -15,7 +15,7 @@ const service = axios.create({
   //    —— 两个不同 host。后端 Set-Cookie 的 `_csrf` 落在 `localhost` 域，iframe 页面
   //    `document.cookie` 读的是 `oauth.localhost` 域的那枚，double-submit 两边永远对不上 ⇒ 登录必 403
   //    「CSRF token 无效」。改走同源相对路径后，cookie 与页面同域，握手成立。
-  //    vite proxy 已覆盖 `/oauth2.1` `/verify` `/user` `/auth`（见 vite.config.ts），无需绝对地址兜底。
+  //    vite proxy 已覆盖 `/api/oauth2.1` `/verify` `/user` `/auth`（见 vite.config.ts），无需绝对地址兜底。
   baseURL: import.meta.env.VITE_API_BASE_URL || '',
   timeout: 15_000,
   withCredentials: true // 允许跨域请求携带 Cookie（同源时无副作用）
@@ -26,6 +26,7 @@ import { getDeviceFingerprint, isDeviceFingerprintEnabled, getStableDeviceId, ha
 import { generateNonce } from './crypto';
 import { generateSignWithKey, serializeParamsForSign, getAppKey } from './sign';
 import { isMobileViewport } from '@/device';
+import { appUrl } from './base';
 import { reportError } from '../composables/useErrorReporter';
 import { notifyHostChallengeRequired } from './challenge-bridge';
 import { humanizeApiMessage } from './api-error';
@@ -33,11 +34,11 @@ import { humanizeApiMessage } from './api-error';
 /* ========== CSRF（U21） ========== */
 
 /**
- * Double-submit CSRF：后端在 `/oauth2.1` 作用域下发 `_csrf`（非 HttpOnly），
+ * Double-submit CSRF：后端在 `/api/oauth2.1` 作用域下发 `_csrf`（非 HttpOnly），
  * 非安全方法必须原值回传到 `x-csrf-token`，两者不一致即 403。
  *
  * 为什么需要 `ensureCsrfToken`：登录前用户还没有任何 `_csrf` cookie（它由安全方法签发），
- * 而登录本身就是非安全方法。所以第一次提交前先打一次引导端点 `GET /oauth2.1/csrf`
+ * 而登录本身就是非安全方法。所以第一次提交前先打一次引导端点 `GET /api/oauth2.1/csrf`
  * 把 cookie 铺好 —— 否则「打开登录页直接登录」会被自己的 CSRF 保护挡成 403。
  */
 const SAFE_METHODS = new Set(['get', 'head', 'options']);
@@ -63,7 +64,7 @@ async function ensureCsrfToken(): Promise<string> {
 
   if (!csrfBootstrap) {
     csrfBootstrap = service
-      .get('/oauth2.1/csrf', { timeout: 5_000 })
+      .get('/api/oauth2.1/csrf', { timeout: 5_000 })
       .then(res => {
         const fromBody = (res as { token?: string } | undefined)?.token;
         return fromBody || readCsrfCookie() || '';
@@ -88,11 +89,11 @@ service.interceptors.request.use(
       config.headers['x-device-id'] = getStableDeviceId();
     }
 
-    // CSRF：/oauth2.1 下的非安全方法必须回传 double-submit token
+    // CSRF：/api/oauth2.1 下的非安全方法必须回传 double-submit token
     // （登录 / 授权确认 / 扫码确认 / 登出都在保护范围内，token/revoke 后端口已排除）
     const method = (config.method || 'get').toLowerCase();
     const urlPath = (config.url || '').split('?')[0];
-    if (config.headers && urlPath.startsWith('/oauth2.1') && !SAFE_METHODS.has(method)) {
+    if (config.headers && urlPath.startsWith('/api/oauth2.1') && !SAFE_METHODS.has(method)) {
       const csrfToken = await ensureCsrfToken();
       if (csrfToken) config.headers['x-csrf-token'] = csrfToken;
     }
@@ -267,12 +268,14 @@ const redirectToLogin: RedirectFn = () => {
   try {
     const current = window.location.pathname + window.location.search;
     // 按设备形态选登录页：手机上进移动端全屏页，避免桌面紧凑页在手机上体验差
+    // 🔴 整页跳转不走路由，必须自己拼挂载前缀（`appUrl`）：产物 base 是 `'./'`，
+    //    深链在 `/auth/authorize` 时写 `/mini-login` 会跳到站点根的 404。
     const loginUrl = isMobileViewport()
-      ? `/m/login?redirect=${encodeURIComponent(current)}`
-      : `/mini-login?from=mini&redirect=${encodeURIComponent(current)}`;
+      ? appUrl(`m/login?redirect=${encodeURIComponent(current)}`)
+      : appUrl(`mini-login?from=mini&redirect=${encodeURIComponent(current)}`);
     window.location.href = loginUrl;
   } catch {
-    window.location.href = isMobileViewport() ? '/m/login' : '/mini-login';
+    window.location.href = isMobileViewport() ? appUrl('m/login') : appUrl('mini-login');
   }
 };
 redirectToLogin._locked = false;
@@ -285,6 +288,8 @@ interface RiskBlockPayload {
   verifyToken?: string;
   reasons?: string[];
   message?: string;
+  /** 本次命中风险所属会话的应用 id（共享系统候选表可能选中别的应用会话，回传它才能验到同一会话） */
+  appId?: string | null;
 }
 
 /** handleRiskBlock 的入参：既能接拦截器里的 AxiosResponse，也能接 error 分支手搓的 { data, config } */
@@ -316,6 +321,7 @@ async function handleRiskBlock(res: RiskBlockInput): Promise<unknown> {
       isOpen: true,
       verifyToken: risk.verifyToken,
       reasons: risk.reasons || [],
+      appId: risk.appId || '',
       onClose: () => {
         cleanup();
         reject(new Error('用户取消人机验证'));

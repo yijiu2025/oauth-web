@@ -80,7 +80,7 @@ app.use(theme, { router });
 // ---------------------------------------------------------------------------
 // 🔴 只在**缺 `_m_h5_tk` cookie** 时预取（2026-11-10）。
 //
-// 此前是无条件预取：每次页面加载 / iframe 重载都会命中 `/auth/v1/h5-token`，
+// 此前是无条件预取：每次页面加载 / iframe 重载都会命中 `/api/auth/v1/h5-token`，
 // 后端每命中一次就签发一个新 `h5_token:*` 键（TTL 1h），于是一个用户一小时能攒几十个
 // —— 键数按"页面加载次数"线性增长，而不是按设备数。而 cookie 一旦存在，
 // 请求拦截器（`utils/request.ts`）本来就会用它算签名，预取纯属重复。
@@ -91,7 +91,7 @@ app.use(theme, { router });
 const hasH5Token = /(^|;\s*)_m_h5_tk=/.test(document.cookie);
 
 if (!hasH5Token) {
-  request.get('/auth/v1/h5-token').catch(err => {
+  request.get('/api/auth/v1/h5-token').catch(err => {
     // 428（防火墙要求人机验证）是预期前置条件，不算失败：首个业务请求会由后端按需下发
     // 签名 cookie（见上），这里既不上报也不打日志，避免每次加载都刷一条噪音。
     if ((err as { status?: number } | null)?.status === 428) return;

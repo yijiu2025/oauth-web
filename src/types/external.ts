@@ -291,7 +291,7 @@ export function parseLoginResponse(raw: unknown): ParsedLoginResponse {
  * 三、二维码登录响应
  * ====================================================================== */
 
-/** `POST /oauth2.1/qr/generate` 的响应 */
+/** `POST /api/oauth2.1/qr/generate` 的响应 */
 export const qrGenerateSchema = z.object({
   qrKey: z.string(),
   qrContent: z.string().optional()
@@ -300,7 +300,7 @@ export const qrGenerateSchema = z.object({
 export type QrGenerateResponse = z.infer<typeof qrGenerateSchema>;
 
 /**
- * `GET /oauth2.1/qr/status` 的响应（PC 端轮询）。
+ * `GET /api/oauth2.1/qr/status` 的响应（PC 端轮询）。
  * confirmed 时后端会带上 token 响应字段，故这里把成功字段一并声明为可选。
  */
 export const qrStatusSchema = z.object({
@@ -320,7 +320,7 @@ export function parseQrStatus(raw: unknown): QrStatusResponse | null {
 }
 
 /* ========================================================================
- * 四、授权确认响应（/oauth2.1/authorize/consent）
+ * 四、授权确认响应（/api/oauth2.1/authorize/consent）
  * ====================================================================== */
 
 /**

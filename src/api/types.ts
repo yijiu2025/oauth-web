@@ -22,7 +22,7 @@ export interface LoginPayload {
 }
 
 /**
- * OAuth 授权查询参数（`GET /oauth2.1/authorize`）
+ * OAuth 授权查询参数（`GET /api/oauth2.1/authorize`）
  *
  * 字段类型 = vue-router 的 `LocationQueryValue`（即 `string | null` 与 `string[]` 的联合），
  * 与 `route.query` 产出类型一致：直接透传、零转换。
@@ -43,7 +43,7 @@ export interface OAuthAuthorizeParams {
 /**
  * 注册请求负载类型
  *
- * 字段对齐后端 `POST /user/v1/register`（`src/api/user/v1/open.js`）：
+ * 字段对齐后端 `POST /api/user/v1/register`（`src/api/user/v1/open.js`）：
  * - `username` / `email` / `code`（邮箱验证码）是表单必填；
  * - `password` 是 RSA 加密后的密文（`kid` 标明用哪把公钥，后端据此解密）；
  * - `captchaKey` 为图形验证码 key（先过图形码才发邮箱码）；

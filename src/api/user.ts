@@ -12,6 +12,6 @@ export const userApi = {
    * 【预留】获取用户信息（当前前端零调用，先保留待接入）
    */
   async getUserInfo() {
-    return request.get('/user/v1/userinfo');
+    return request.get('/api/user/v1/userinfo');
   }
 };

@@ -9,6 +9,7 @@
  */
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router';
 import BlankLayout from '@/layouts/BlankLayout.vue';
+import { historyBase } from '@/utils/base';
 import { setupAuthGuard } from './guard';
 import { authRoutes, mobileRoutes, authFlowRoutes, errorRoutes } from './routes';
 
@@ -34,7 +35,13 @@ const routes: RouteRecordRaw[] = [
 ];
 
 const router = createRouter({
-  history: createWebHistory(import.meta.env.BASE_URL),
+  /*
+   * 🔴 不能用 `import.meta.env.BASE_URL`：`vite.config.ts` 的 `base: './'` 让它变成
+   *    `'./'`，vue-router 归一成 `'/'` 之后 `stripBase('/auth/', '/.')` 匹配失败，
+   *    路径原样返回 ⇒ **整站每条路由都 404**（页面显示「页面未找到」，控制台无报错）。
+   *    `historyBase()` 优先读后端注入的 `<base href="/auth/">`，dev 回落 `/`。
+   */
+  history: createWebHistory(historyBase()),
   routes,
   scrollBehavior(to, _from, savedPosition) {
     if (savedPosition) return savedPosition; // 浏览器前进/后退还原位置

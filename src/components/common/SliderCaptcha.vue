@@ -19,6 +19,8 @@ const props = defineProps({
   verifyToken: { type: String, default: '' },
   /** 风险原因（展示用） */
   reasons: { type: Array as () => string[], default: () => [] },
+  /** 风险载荷所属会话的 appId（共享系统验证时精确取回同一会话，可选） */
+  appId: { type: String, default: '' },
   title: { type: String, default: '安全验证' }
 });
 
@@ -105,7 +107,7 @@ const handleVerify = async () => {
   }
   isVerifying.value = true;
   try {
-    await loginApi.verifyChallenge(props.verifyToken);
+    await loginApi.verifyChallenge(props.verifyToken, undefined, props.appId || undefined);
     isMoving.value = false;
     isSuccess.value = true;
     // 滑块变绿停留 500ms，让用户看到成功反馈，再通知调用方重发原请求

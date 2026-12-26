@@ -15,7 +15,7 @@ export const passwordApi = {
    * newPassword 为 RSA 加密密文，后端用 kid 解密
    */
   async resetPassword(email: string, code: string, encryptedPassword: string, captchaKey?: string, kid?: string | null) {
-    return request.post('/user/v1/reset-password', { email, code, password: encryptedPassword, captchaKey, kid: kid || undefined });
+    return request.post('/api/user/v1/reset-password', { email, code, password: encryptedPassword, captchaKey, kid: kid || undefined });
   },
 
   /**
@@ -24,7 +24,7 @@ export const passwordApi = {
    * 后端校验 captchaKey 已 verified + 一次性消费 + 绑指纹 + 发邮件
    */
   async sendResetLink(email: string, captchaKey: string) {
-    return request.post('/user/v1/send-reset-link', { email, captchaKey });
+    return request.post('/api/user/v1/send-reset-link', { email, captchaKey });
   },
 
   /**
@@ -32,6 +32,6 @@ export const passwordApi = {
    * newPassword 为 RSA 加密密文，后端用 kid 解密
    */
   async resetPasswordByLink(token: string, encryptedPassword: string, kid?: string | null) {
-    return request.post('/user/v1/reset-password-by-link', { token, password: encryptedPassword, kid: kid || undefined });
+    return request.post('/api/user/v1/reset-password-by-link', { token, password: encryptedPassword, kid: kid || undefined });
   }
 };

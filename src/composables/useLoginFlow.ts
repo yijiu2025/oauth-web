@@ -22,6 +22,7 @@ import { loginApi } from '@/api';
 import { useAuthStore } from '@/stores/auth';
 import { postToParent } from '@/utils/parent';
 import { sanitizeLocalRedirect } from '@/utils/redirect';
+import { appUrl } from '@/utils/base';
 import { getStableDeviceId } from 'stable-deviceid';
 import { useCountdown } from './useCountdown';
 import { parseLoginResponse } from '@/types/external';
@@ -119,7 +120,9 @@ export function useLoginFlow(opts: UseLoginFlowOptions) {
     const target = sanitizeLocalRedirect(redirectTo?.());
     if (target) {
       // replace 而非 assign：登录页不留历史，返回键不会退回登录页
-      window.location.replace(target);
+      // 🔴 整页跳转不走路由，必须自己拼挂载前缀（`appUrl`）；`sanitizeLocalRedirect`
+      //    返回的是**路由相对**路径（`/authorize`），直接给 location 会落到站点根 404。
+      window.location.replace(appUrl(target));
     }
   }
 

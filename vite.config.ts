@@ -7,6 +7,12 @@ import { aliases } from './config/aliases.js';
 
 // https://vite.dev/config/
 export default defineConfig(() => ({
+  /*
+   * 🔴 base 用相对路径（'./'）：登录页产物可能被挂到 /auth/ 等任意前缀，
+   *    相对路径才能让同一份 dist 复用；深链 base 由后端注入 <base href> 兜住，
+   *    见 framework/ingress/http/web-apps.js。
+   */
+  base: './',
   plugins: [
     // 主题域扫描插件（扫主题目录 → 虚拟模块 virtual:theme）+ Vue SFC 编译。
     // themeAssets() 零参：目录由插件在 configResolved 用 Vite 自己加载的 env
@@ -65,26 +71,12 @@ export default defineConfig(() => ({
      */
     allowedHosts: ['.localhost'],
     proxy: {
+      /*
+       * 🔴 后端 API 一律 /api/*（规则见 fullstack-rules）：所有请求统一走这一条代理。
+       *    后端路由本身已带 /api 前缀，所以**不能**再 rewrite 掉 /api —— 那样会打到
+       *    /user/v1 之类旧路径，前端却拿 404 / SPA fallback 的 HTML。
+       */
       '/api': {
-        target: 'http://localhost:3000',
-        changeOrigin: true,
-        rewrite: path => path.replace(/^\/api/, '')
-      },
-      '/verify': {
-        target: 'http://localhost:3000',
-        changeOrigin: true
-      },
-      '/user': {
-        target: 'http://localhost:3000',
-        changeOrigin: true
-      },
-      // h5-token 预取 / 风险验证确认都走这里。DEV 改同源相对路径后必须代理此前缀，
-      // 否则 bootstrap 的 `request.get('/auth/v1/h5-token')` 会在 5174 落 404。
-      '/auth': {
-        target: 'http://localhost:3000',
-        changeOrigin: true
-      },
-      '/oauth2.1': {
         target: 'http://localhost:3000',
         changeOrigin: true
       }

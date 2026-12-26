@@ -58,7 +58,17 @@ const ALLOWED_PARENT_ORIGINS: readonly string[] = parseAllowedOrigins(
  * 用谓词可以把 `null` 在这一步收窄掉，省掉调用点的 `!` 断言或二次判空。
  */
 function isAllowedParentOrigin(origin: string | null | undefined): origin is string {
-  return !!origin && ALLOWED_PARENT_ORIGINS.includes(origin);
+  if (!origin) return false;
+  /*
+   * 🔴 同源部署自动信任：iframe（/auth/）与宿主（/admin/）同域、仅路径前缀不同，
+   *    此时父 origin === window.location.origin。同源页面本就能互相读写 DOM，
+   *    postMessage 白名单在同源场景下不增加额外边界；而生产域名部署期不固定，
+   *    无法写死 VITE_ALLOWED_PARENT_ORIGINS —— 不放行会导致 SSO_READY 被拒发，
+   *    宿主弹窗一直卡在"正在加载安全登录"（等满 3s 兜底超时）。
+   *    跨域嵌入仍严格走白名单，不放宽。
+   */
+  if (typeof window !== 'undefined' && origin === window.location.origin) return true;
+  return ALLOWED_PARENT_ORIGINS.includes(origin);
 }
 
 /**

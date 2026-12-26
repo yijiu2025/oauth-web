@@ -15,7 +15,7 @@ export const authorizeApi = {
    * 返回 {action:'login'|'consent', client_name, scope, sessionId, user}
    */
   async checkAuthorize(params: OAuthAuthorizeParams) {
-    return request.get('/oauth2.1/authorize', { params });
+    return request.get('/api/oauth2.1/authorize', { params });
   },
 
   /**
@@ -23,6 +23,6 @@ export const authorizeApi = {
    * 后端签发 authorization_code 并 302 重定向到 redirect_uri
    */
   async authorizeConsent(data: { sessionId: string; user_id: string; action: 'approve' | 'deny' }) {
-    return request.post('/oauth2.1/authorize/consent', data);
+    return request.post('/api/oauth2.1/authorize/consent', data);
   }
 };

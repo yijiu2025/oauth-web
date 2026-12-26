@@ -15,7 +15,7 @@ export const registerApi = {
    * @param data 注册信息（密码已 RSA 加密，字段契约见 RegisterPayload）
    */
   async register(data: RegisterPayload) {
-    return request.post('/user/v1/register', data);
+    return request.post('/api/user/v1/register', data);
   },
 
   /**
@@ -23,7 +23,7 @@ export const registerApi = {
    * @param email 邮箱
    */
   async checkEmail(email: string) {
-    return request.get('/user/v1/check-email', { params: { email } });
+    return request.get('/api/user/v1/check-email', { params: { email } });
   },
 
   /**
@@ -31,6 +31,6 @@ export const registerApi = {
    * @param nickname 昵称
    */
   async checkNickname(nickname: string) {
-    return request.get('/user/v1/check-nickname', { params: { nickname } });
+    return request.get('/api/user/v1/check-nickname', { params: { nickname } });
   }
 };

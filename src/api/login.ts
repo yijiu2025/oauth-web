@@ -27,7 +27,7 @@ export const loginApi = {
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const encrypted = await rsaEncrypt(JSON.stringify(rest));
-        return await request.post('/oauth2.1/login', {
+        return await request.post('/api/oauth2.1/login', {
           ...buildEncryptedLoginPayload(),
           encrypted,
           captchaKey,
@@ -50,7 +50,7 @@ export const loginApi = {
    * 快捷登录确认授权
    */
   async confirmConsent(consentKey: string) {
-    return request.post('/oauth2.1/login/consent/confirm', { consentKey });
+    return request.post('/api/oauth2.1/login/consent/confirm', { consentKey });
   },
 
   /**
@@ -59,7 +59,7 @@ export const loginApi = {
    * @param code 用户输入的邮箱验证码
    */
   async verifyEmailLogin(verifyToken: string, code: string) {
-    return request.post('/oauth2.1/login/verify-email', { verifyToken, code });
+    return request.post('/api/oauth2.1/login/verify-email', { verifyToken, code });
   },
 
   /**
@@ -67,10 +67,14 @@ export const loginApi = {
    * 带上风险响应返回的 verifyToken，通过后 30 分钟免验。
    * @param verifyToken 风险响应 __risk__.verifyToken
    * @param captchaKey 图形验证码 key（可选，叠加图形码更严格）
+   * @param app 风险载荷所属会话的 appId（可选；`/api/auth` 是共享系统，不带时后端按候选表
+   *   可能取到别的应用会话，导致 token 会话绑定校验失败或验证写到别的会话上）
    */
-  async verifyChallenge(verifyToken: string, captchaKey?: string) {
-    return request.post('/auth/v1/verify-challenge', { captchaKey }, {
-      // 显式带 x-device-id：与 verified:${userId}:${deviceId} 标记一致，防拦截器跳过
+  async verifyChallenge(verifyToken: string, captchaKey?: string, app?: string | null) {
+    const body: Record<string, unknown> = { captchaKey };
+    if (app) body.app = app;
+    return request.post('/api/auth/v1/verify-challenge', body, {
+      // 显式带 x-device-id：与免验标记（按 userId/appId/deviceId）一致，防拦截器跳过
       headers: { 'x-verify-token': verifyToken, 'x-device-id': getStableDeviceId() }
     });
   },
@@ -79,6 +83,6 @@ export const loginApi = {
    * 重发登录二次验证邮箱码（不需图形码，凭 verifyToken）
    */
   async sendLoginVerifyCode(verifyToken: string) {
-    return request.post('/verify/v1/send-login-verify-code', { verifyToken });
+    return request.post('/api/verify/v1/send-login-verify-code', { verifyToken });
   }
 };

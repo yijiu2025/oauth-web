@@ -94,7 +94,7 @@ interface AuthorizeCheckResult {
   data?: AuthorizeCheckResult;
 }
 
-// 确认授权：调后端 /oauth2.1/authorize/consent，后端签发 code 并 302 到 redirect_uri
+// 确认授权：调后端 /api/oauth2.1/authorize/consent，后端签发 code 并 302 到 redirect_uri
 const handleApprove = async () => {
   if (submitting.value) return;
   submitting.value = true;

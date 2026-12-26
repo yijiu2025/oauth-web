@@ -15,7 +15,7 @@ export const qrApi = {
    * 后端返回 qrContent（二维码内容，含 client_id），前端用 QRCode 生成图片
    */
   async generateQR(params?: { client_id?: string }) {
-    return request.get('/oauth2.1/qr/generate', { params });
+    return request.get('/api/oauth2.1/qr/generate', { params });
   },
 
   /**
@@ -24,6 +24,6 @@ export const qrApi = {
    * confirmed 时后端返回 token 响应（access_token/session_token 等）
    */
   async checkQRStatus(qrKey: string) {
-    return request.get('/oauth2.1/qr/status', { params: { qrKey } });
+    return request.get('/api/oauth2.1/qr/status', { params: { qrKey } });
   }
 };
